@@ -14,12 +14,12 @@
   const easeOut = (x) => 1 - Math.pow(1 - x, 3), easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const params = new URLSearchParams(location.search);
-  const body = document.body, gate = $('#gate');
+  const body = document.body;
 
-  const state = { gl: true, ready: false, entering: false, opening: false, revealed: false, gateAlive: true, enterT: 0, q: 1, fps: 60 };
+  const state = { gl: true, ready: false, entering: false, opening: false, revealed: true, gateAlive: false, enterT: 0, q: 1, fps: 60 };
   const vis = { hero: true, show: false, fx: false, lab: false };
   const thumbs = { model: {}, fx: {} };
-  let gateQ = null, heroV = null, showV = null, fxQ = null;
+  let heroV = null, showV = null, fxQ = null;
 
   // The shader entry of the script viewer shows the code that really draws the Shockwave effect.
   const scripts = C.scripts.map((s) => Object.assign({}, s, { code: s.id === 'shader' && XD.effectSource ? XD.effectSource('shock') : s.code }));
@@ -123,7 +123,7 @@
 
   // ---------- 1. the words: everything that only needs content.js ----------
   function fill() {
-    $('#gateTag').textContent = C.tagline; $('#heroTag').textContent = C.tagline; $('#heroStatus').textContent = C.status;
+    $('#heroTag').textContent = C.tagline; $('#heroStatus').textContent = C.status;
     $('#heroLead').innerHTML = C.lead;
     $('#heroChips').innerHTML = C.chips.map((c) => `<span class="chip">${esc(c)}</span>`).join('');
     $('#aboutTitle').innerHTML = C.about.title; $('#aboutText').innerHTML = C.about.text.map((p) => `<p>${esc(p)}</p>`).join('');
@@ -251,33 +251,6 @@
     }
   }
 
-  // ---------- the entrance ----------
-  const G = { open: 0, unlock: 0, glow: 0.35, tx: 0, ty: 0, mx: 0, my: 0, moved: false };
-  function drawGate(t) {
-    gateQ.resize(); const c = gateQ.canvas, k = c.width / Math.max(1, c.clientWidth), S = Math.min(c.width, c.height);
-    let mx, my;
-    if (G.moved) { G.mx += (G.tx - G.mx) * 0.14; G.my += (G.ty - G.my) * 0.14; mx = G.mx * k; my = G.my * k; }
-    else { mx = c.width / 2 + Math.cos(t * 0.5) * S * 0.36; my = c.height / 2 + Math.sin(t * 0.8) * S * 0.2; }
-    gateQ.draw('door', { uTime: t, uOpen: G.open, uUnlock: G.unlock, uGlow: G.glow, uPx: k, uMouse: [mx, my], uN: { tex: 'n' }, uARM: { tex: 'arm' } }, true);
-  }
-  function gateStep(t) {
-    G.glow = 0.34 + 0.08 * Math.sin(t * 1.7);
-    if (state.entering) {
-      const e = t - state.enterT; G.unlock = easeOut(clamp(e / 0.9)); G.glow += G.unlock * 1.2;
-      if (e >= 0.9 && !state.opening) {
-        state.opening = true; state.revealed = true; gate.classList.add('open'); body.classList.remove('gated');
-        $$('main,#top,footer').forEach((el) => { el.inert = false; });
-      }
-      if (state.opening) { G.open = easeInOut(clamp((e - 0.9) / 1.7)); G.glow += 0.9 * (1 - G.open); }
-      if (e >= 2.7) { state.entering = false; state.gateAlive = false; gate.classList.add('gone'); if (gateQ) { gateQ.dispose(); gateQ = null; } }
-    }
-    if (gateQ && state.gateAlive) drawGate(t);
-  }
-  function enter(withSound) {
-    if (!state.ready || state.entering || state.opening) return;
-    if (withSound) { sound.enable(); sound.play('door'); }
-    state.entering = true; state.enterT = now(); gate.classList.add('unlock');
-  }
 
   // ---------- the frame loop: only what is on screen is drawn ----------
   let lastT = 0, fpsAcc = 0, fpsN = 0, scrollDirty = true; const tilt = [0, 0], tiltTo = [0, 0];
@@ -288,13 +261,12 @@
   function quality() {
     if (params.has('q')) return;
     if (state.fps < 42 && state.q > 0.5) state.q = Math.max(0.5, state.q - 0.12); else if (state.fps > 57 && state.q < 1) state.q = Math.min(1, state.q + 0.04);
-    [heroV, showV, fxQ, gateQ].forEach((v) => { if (v) v.scale = state.q; }); if (fxQ) fx.dirty = true;
+    [heroV, showV, fxQ].forEach((v) => { if (v) v.scale = state.q; }); if (fxQ) fx.dirty = true;
   }
   function loop(ms) {
     requestAnimationFrame(loop);
     const t = ms / 1000, raw = t - lastT, dt = clamp(raw, 0, 0.1); lastT = t;
     if (raw < 0.25) { fpsAcc += raw; fpsN++; if (fpsAcc >= 0.5) { state.fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; $('#hudFps').textContent = Math.round(state.fps); quality(); } }
-    if (state.gateAlive) gateStep(t);
     if (scrollDirty) applyScroll();
     if (!state.revealed) return;
     try {
@@ -308,10 +280,6 @@
 
   // ---------- wiring ----------
   function wire() {
-    // the entrance
-    $('#enter').addEventListener('click', () => enter(true)); $('#enterQuiet').addEventListener('click', () => enter(false));
-    gate.addEventListener('pointermove', (e) => { G.tx = e.clientX; G.ty = e.clientY; if (!G.moved) { G.moved = true; G.mx = G.tx; G.my = G.ty; } });
-    const clock = () => { const d = new Date(); $('#gateClock').textContent = [d.getHours(), d.getMinutes(), d.getSeconds()].map(pad2).join(':'); }; clock(); const clockId = setInterval(() => (state.gateAlive ? clock() : clearInterval(clockId)), 1000);
     // top bar
     window.addEventListener('scroll', () => { scrollDirty = true; }, { passive: true }); window.addEventListener('resize', () => { scrollDirty = true; fx.dirty = true; });
     $('#soundBtn').addEventListener('click', () => (sound.on ? sound.disable() : (sound.enable(), sound.play('click'))));
@@ -389,17 +357,14 @@
   // ---------- boot: load, compile, build and preview everything behind the door, then offer the way in ----------
   async function boot() {
     fill(); wire(); codeSet(scripts[0].id);
-    $$('main,#top,footer').forEach((el) => { el.inert = true; });
-    const step = (pct, msg) => { $('#bootFill').style.width = pct + '%'; $('#bootPct').textContent = Math.round(pct) + '%'; if (msg) $('#bootMsg').textContent = msg; };
+    const step = (pct, msg) => { const f = $('#bootFill'), p = $('#bootPct'), m = $('#bootMsg'); if (f) f.style.width = pct + '%'; if (p) p.textContent = Math.round(pct) + '%'; if (m && msg) m.textContent = msg; };
     step(5, 'Loading typeface');
     try { await Promise.race([document.fonts.load('700 20px "Transformers"'), wait(1500)]); } catch (e) { /* the fallback face will do */ }
     step(12, 'Decoding textures');
     let T = null;
     try {
       T = await XD.loadTextures();
-      gateQ = new XD.Quad($('#gateGL'), { alpha: true, maxDpr: 1.5 }); gateQ.add('door', XD.GATE_FRAG); gateQ.texture('n', T.plateN); gateQ.texture('arm', T.plateARM);
-      drawGate(now()); gate.classList.add('live');
-    } catch (e) { console.error(e); state.gl = false; gateQ = null; body.classList.add('no-gl'); }
+    } catch (e) { console.error(e); state.gl = false; body.classList.add('no-gl'); }
     requestAnimationFrame(loop);
     await wait(15);
     if (state.gl) {
@@ -423,10 +388,9 @@
     }
     if (!state.gl) { XD.modelOrder.forEach((id) => XD.getModel(id)); toast('This browser has WebGL 2 switched off, so the live models and effects are not drawn.'); }
     fillLive(); showSet(0, true); fxSet('muzzle', true); observe();
-    step(100, 'Ready'); await wait(350);
-    state.ready = true; $('#boot').hidden = true; $('#gateGo').hidden = false;
-    if (params.has('nogate')) { state.enterT = now() - 5; state.entering = true; gate.classList.add('unlock'); } else { try { $('#enter').focus({ preventScroll: true }); } catch (e) { /* no focus, no harm */ } }
+    step(100, 'Ready');
+    state.ready = true;
   }
-  XD.app = { state, enter, showSet, fxSet, fxPlay, codeSet, lab, fx, vis, sound };
-  boot().catch((e) => { console.error(e); body.classList.remove('gated'); gate.classList.add('gone'); state.gateAlive = false; state.revealed = true; $$('main,#top,footer').forEach((el) => { el.inert = false; }); $$('.rv').forEach((el) => el.classList.add('on')); });
+  XD.app = { state, showSet, fxSet, fxPlay, codeSet, lab, fx, vis, sound };
+  boot().catch((e) => { console.error(e); state.revealed = true; $$('main,#top,footer').forEach((el) => { el.inert = false; }); $$('.rv').forEach((el) => el.classList.add('on')); });
 })();
