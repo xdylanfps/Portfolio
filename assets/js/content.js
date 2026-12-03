@@ -70,10 +70,10 @@ window.XD_CONTENT = {
     text: "Models, effects or scripts, one piece or the whole set. Tell me what you're building.",
     // Put the full address in url (https://...). A tile with an empty url says so when it is clicked.
     links: [
-      { label: "Discord", handle: "xDylanFPS", url: "" },
+      { label: "Discord", handle: "xdyllan_1227", url: "" },
       { label: "YouTube", handle: "xDylanFPS", url: "" },
       { label: "X", handle: "@xDylanFPS", url: "" },
-      { label: "Email", handle: "Send a message", url: "" },
+      { label: "Email", handle: "xdylanfps@gmail.com", url: "" },
     ],
   },
 

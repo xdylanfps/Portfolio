@@ -349,7 +349,7 @@
     cv.addEventListener('pointerup', stop); cv.addEventListener('pointercancel', stop); cv.addEventListener('lostpointercapture', stop);
     $('#labReset').addEventListener('click', () => { lab.holes.length = 0; lab.shots = 0; lab.shot = 0; sound.play('tick'); });
     // contact tiles without an address yet
-    $('#links').addEventListener('click', (e) => { const b = e.target.closest('[data-empty]'); if (b) toast(`${C.contact.links[+b.dataset.empty].label}: link not set yet. Add it in assets/js/content.js`); });
+    $('#links').addEventListener('click', (e) => { const b = e.target.closest('[data-empty]'); if (b) { const link = C.contact.links[+b.dataset.empty]; const ta = document.createElement('textarea'); ta.value = link.handle; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast(`${link.label}: "${link.handle}" copied`); } catch (err) { toast('Copy did not work here'); } ta.remove(); } });
     // the hero model leans toward the pointer
     window.addEventListener('pointermove', (e) => { tiltTo[0] = (e.clientX / innerWidth - 0.5) * 0.5; tiltTo[1] = (e.clientY / innerHeight - 0.5) * 0.14; }, { passive: true });
     // cards tilt and catch the light
